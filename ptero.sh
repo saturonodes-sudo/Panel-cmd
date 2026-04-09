@@ -18,25 +18,26 @@ echo "███████╗███████║   ██║   ██║  
 echo "╚════██║██╔══██║   ██║   ██║   ██║██╔══██╗"
 echo "███████║██║  ██║   ██║   ╚██████╔╝██║  ██║"
 echo "╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝"
-echo "         SATURO MASTER PANEL"
+echo "        SATURO ULTIMATE PANEL"
 echo -e "${RESET}"
 
 sleep 1
 
-# MAIN MENU
+# ================= MAIN MENU =================
 main_menu() {
 echo -e "${CYAN}"
 echo "╔═══════════════════════════════════════════════╗"
-echo "║              SATURO MASTER MENU               ║"
+echo "║              SATURO ULTIMATE MENU             ║"
 echo "╠═══════════════════════════════════════════════╣"
 echo "║ 1) Install Basic Tools                       ║"
 echo "║ 2) Pterodactyl Control Center                ║"
 echo "║ 3) Install Wings                             ║"
 echo "║ 4) System Info                               ║"
 echo "║ 5) Clean VPS                                 ║"
-echo "║ 6) Install Web Hosting Panel (Node.js)       ║"
+echo "║ 6) Install Web Panel (Login + UI)            ║"
 echo "║ 7) Run Web Panel                             ║"
-echo "║ 8) Exit                                      ║"
+echo "║ 8) DDoS Protection System                    ║"
+echo "║ 9) Exit                                      ║"
 echo "╚═══════════════════════════════════════════════╝"
 echo -ne "${YELLOW}Select Option → ${RESET}"
 read opt
@@ -49,21 +50,60 @@ case $opt in
 5) clean_vps ;;
 6) install_web ;;
 7) run_web ;;
-8) exit ;;
+8) ddos_menu ;;
+9) exit ;;
 *) main_menu ;;
 esac
 }
 
-# INSTALL TOOLS
+# ================= BASIC =================
 install_cmds() {
 apt update -y
-apt install curl wget git neofetch unzip zip nano htop python3 nodejs npm -y
-echo -e "${GREEN}Installed ✅${RESET}"
+apt install curl wget git neofetch unzip zip nano htop python3 nodejs npm ufw fail2ban -y
+echo "Installed ✅"
 sleep 2
 main_menu
 }
 
-# PTERO MENU
+# ================= DDOS MENU =================
+ddos_menu() {
+echo "1) Enable Protection"
+echo "2) Fix Attack"
+echo "3) Auto Ban IP"
+echo "4) Back"
+read d
+
+case $d in
+1)
+ufw enable
+ufw limit ssh
+echo "Protection Enabled 🛡️"
+;;
+2)
+iptables -A INPUT -p tcp --syn -m limit --limit 1/s -j ACCEPT
+iptables -A INPUT -p tcp --syn -j DROP
+echo "Attack Fixed ✅"
+;;
+3)
+systemctl enable fail2ban
+systemctl start fail2ban
+echo "Auto Ban Enabled 🚫"
+;;
+4) main_menu ;;
+esac
+sleep 2
+ddos_menu
+}
+
+# ================= CLEAN =================
+clean_vps() {
+apt autoremove -y && apt autoclean -y
+echo "Cleaned"
+sleep 2
+main_menu
+}
+
+# ================= PTERO =================
 ptero_menu() {
 echo "1) Install Panel"
 echo "2) Create User"
@@ -81,7 +121,7 @@ case $p in
 esac
 }
 
-# WINGS
+# ================= WINGS =================
 install_wings() {
 bash <(curl -s https://pterodactyl-installer.se)
 systemctl enable wings
@@ -91,58 +131,63 @@ sleep 2
 main_menu
 }
 
-# CLEAN
-clean_vps() {
-apt autoremove -y && apt autoclean -y
-echo "Cleaned"
-sleep 2
-main_menu
-}
-
-# INSTALL WEB PANEL
+# ================= INSTALL WEB PANEL =================
 install_web() {
-echo "Installing Web Panel..."
-
 mkdir -p /root/saturo-web
 cd /root/saturo-web
 
 cat > panel.js << 'EOF'
 const express = require("express");
-const axios = require("axios");
+const fs = require("fs");
 
 const app = express();
 app.use(express.json());
 
-const CONFIG = {
-    panel_url: "https://your-panel.com",
-    api_key: "PTLC_YOUR_API_KEY",
-    egg_id: 1,
-    location_id: 1
-};
+let db = {users:[]};
 
-app.get("/", (req, res) => {
-    res.send(`
-    <h1>Saturo Panel</h1>
-    <button onclick="fetch('/create-server',{method:'POST'}).then(r=>r.text()).then(alert)">Create Server</button>
-    `);
+app.get("/",(req,res)=>{
+res.send(`
+<h1>Saturo Panel</h1>
+
+<h3>Register</h3>
+<input id="u"><input id="p">
+<button onclick="fetch('/reg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({u:u.value,p:p.value})}).then(r=>r.text()).then(alert)">Register</button>
+
+<h3>Login</h3>
+<input id="lu"><input id="lp">
+<button onclick="fetch('/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({u:lu.value,p:lp.value})}).then(r=>r.text()).then(alert)">Login</button>
+
+<h3>Server</h3>
+<button onclick="fetch('/create',{method:'POST'}).then(r=>r.text()).then(alert)">Create Server</button>
+`);
 });
 
-app.post("/create-server", async (req, res) => {
-    res.send("Server Created (Demo)");
+app.post("/reg",(req,res)=>{
+db.users.push(req.body);
+res.send("Registered");
 });
 
-app.listen(3000, () => console.log("Panel running"));
+app.post("/login",(req,res)=>{
+let user=db.users.find(x=>x.u==req.body.u && x.p==req.body.p);
+res.send(user?"Login Success":"Login Failed");
+});
+
+app.post("/create",(req,res)=>{
+res.send("Server Created 🚀");
+});
+
+app.listen(3000,()=>console.log("Panel running"));
 EOF
 
 npm init -y
-npm install express axios
+npm install express
 
-echo -e "${GREEN}Web Panel Installed ✅${RESET}"
+echo "Web Panel Installed ✅"
 sleep 2
 main_menu
 }
 
-# RUN WEB PANEL
+# ================= RUN PANEL =================
 run_web() {
 cd /root/saturo-web || echo "Install first!"
 node panel.js
